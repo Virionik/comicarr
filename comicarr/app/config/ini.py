@@ -2462,7 +2462,7 @@ class Config(object):
 
     def write_out_provider_searches(self, provider_order=None, extra_newznabs=None, extra_torznabs=None):
         """Reconcile the provider-search projection in one database transaction."""
-        from sqlalchemy import select, update
+        from sqlalchemy import delete, select, update
 
         from comicarr.app.core.tables import provider_searches
 
@@ -2472,8 +2472,25 @@ class Config(object):
 
         with db.get_engine().begin() as conn:
             rows = [dict(row._mapping) for row in conn.execute(select(provider_searches))]
+            # A row without a name belongs to no indexer. A search that runs while its indexer
+            # is set up again as "Geek" can write a second row for "geek".
+            kept = {row["provider"].lower(): row for row in rows if row["provider"] is not None}
+            for row in rows:
+                if row["provider"] is None or kept[row["provider"].lower()] is not row:
+                    conn.execute(delete(provider_searches).where(provider_searches.c.provider == row["provider"]))
+            rows = list(kept.values())
             existing = {}
             existing_by_id = {}
+
+            def free_id(provider_id):
+                # A removed indexer keeps its row, and ids are unique. The row that holds this id
+                # gets its own one when its indexer is set up, in this pass or later.
+                conn.execute(update(provider_searches).where(provider_searches.c.id == provider_id).values(id=None))
+                existing_by_id.pop(provider_id, None)
+                for other in (*rows, *existing.values()):
+                    if other["id"] == provider_id:
+                        other["id"] = None
+
             for row in rows:
                 hits = row["hits"] or 0
                 provider = row["provider"]
@@ -2496,6 +2513,7 @@ class Config(object):
                             "hits": hits,
                         }
                         continue
+                    free_id(provider_id)
                     conn.execute(
                         update(provider_searches)
                         .where(provider_searches.c.provider == row["provider"])
@@ -2527,6 +2545,8 @@ class Config(object):
                 current = existing.get(canonical.lower())
                 if current:
                     if current["id"] != provider_id or current["type"] != provider_type:
+                        if current["id"] != provider_id:
+                            free_id(provider_id)
                         previous_id = current["id"]
                         conn.execute(
                             update(provider_searches)

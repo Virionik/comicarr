@@ -2589,6 +2589,55 @@ class TestConfigTransactions:
         assert "32p" not in rows
         engine.dispose()
 
+    @pytest.mark.parametrize(
+        "stored",
+        [
+            [(1, "First"), (2, "Second")],
+            [(1, "Second"), (2, "First")],
+            [(2, "Removed"), (1, "Second"), (None, "First")],
+            [(None, "First"), (0, "Second"), (1, "Removed"), (2, "Removed too")],
+            [(1, None), (2, "First")],
+            [(1, "first"), (2, "Second"), (3, "First")],
+        ],
+    )
+    def test_provider_projection_gives_each_indexer_its_id_when_another_row_holds_it(
+        self, tmp_path, monkeypatch, stored
+    ):
+        from sqlalchemy import create_engine, select
+
+        from comicarr.app.core import db as db_module
+        from comicarr.app.core.tables import provider_searches
+
+        engine = create_engine("sqlite:///:memory:")
+        provider_searches.create(engine)
+        with engine.begin() as conn:
+            for provider_id, name in stored:
+                conn.execute(
+                    provider_searches.insert().values(
+                        id=provider_id, provider=name, type="newznab", lastrun=7, active=False, hits=3
+                    )
+                )
+        monkeypatch.setattr(db_module, "_engine", engine)
+        cfg, _config_path, _config_module = _make_real_config(tmp_path, monkeypatch)
+        del cfg.write_out_provider_searches
+
+        cfg.write_out_provider_searches(
+            provider_order={"0": "Second", "1": "First"},
+            extra_newznabs=[
+                ("Second", "https://second.test", "1", "secret", "5030", "1", 1),
+                ("First", "https://first.test", "1", "secret", "5030", "1", 2),
+            ],
+            extra_torznabs=[],
+        )
+
+        with engine.connect() as conn:
+            rows = {row.provider: row for row in conn.execute(select(provider_searches))}
+        assert (rows["Second"].id, rows["First"].id) == (1, 2)
+        assert "first" not in rows
+        known = {name for _provider_id, name in stored}
+        assert all(rows[name].lastrun == (7 if name in known else 0) for name in ("First", "Second"))
+        engine.dispose()
+
     @pytest.mark.parametrize("collision", ("cross-list", "reserved", "duplicate-name"))
     def test_provider_transaction_rejects_global_id_collisions(self, tmp_path, monkeypatch, collision):
         cfg, config_path, _config_module = _make_real_config(tmp_path, monkeypatch)
