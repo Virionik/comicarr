@@ -85,11 +85,10 @@ describe("collateralKeys", () => {
     ).toEqual([["storyArcs"]]);
   });
 
-  it("stales wanted for issue and annual narration", () => {
-    expect(collateralKeys(event())).toEqual([["wanted"]]);
-    expect(collateralKeys(event({ subject_type: "annual" }))).toEqual([
-      ["wanted"],
-    ]);
+  it("stales wanted and the history for issue and annual narration", () => {
+    const keys = [["wanted"], ["downloads", "history"]];
+    expect(collateralKeys(event())).toEqual(keys);
+    expect(collateralKeys(event({ subject_type: "annual" }))).toEqual(keys);
   });
 
   it("stales nothing extra for run brackets", () => {
@@ -102,6 +101,7 @@ describe("collateralKeys", () => {
 describe("issueKeys", () => {
   const saga = { parent_series_id: "4050" };
   const pages = [
+    ["issue-story-details", "9001"],
     ["series", "4050"],
     ["issue-detail", "4050", "9001"],
   ];
@@ -115,6 +115,7 @@ describe("issueKeys", () => {
       ...pages,
       ["series"],
       ["dashboard", "library"],
+      ["storyArcs"],
     ]);
     expect(issueKeys(event({ ...saga, status: "failed" }))).toEqual(pages);
   });
@@ -123,10 +124,27 @@ describe("issueKeys", () => {
     { activity: "tag" },
     { status: "started" },
     { activity: "download" },
-    { subject_type: "series" },
+    { subject_type: "series", status: "started" },
     { subject_type: "arc" },
+    { subject_type: "run" },
   ])("is silent when no issue changed its status: %o", (partial) => {
     expect(issueKeys(event({ ...saga, ...partial }))).toEqual([]);
+  });
+
+  it("names the counts of the library for a series that came", () => {
+    expect(
+      issueKeys(event({ activity: "add", subject_type: "series" })),
+    ).toEqual([["dashboard", "library"]]);
+  });
+
+  it("names the issue that a search was for, and no other kind of search", () => {
+    const search = { activity: "search", subject_type: "run", subject_id: "r" };
+    const scoped = (scope_type: string) =>
+      issueKeys(event({ ...search, scope_type, scope_id: "9001" }));
+    expect(scoped("issue")).toEqual([["issue-story-details", "9001"]]);
+    expect(scoped("annual")).toEqual([["issue-story-details", "9001"]]);
+    expect(scoped("series")).toEqual([]);
+    expect(issueKeys(event({ ...search, scope_type: "issue" }))).toEqual([]);
   });
 
   it("finds the series of a manga volume, which has no parent", () => {

@@ -63,6 +63,12 @@ export const ACTIVITY_PACE: RefreshPace = {
 /** Timeline rows read to work out what a tab missed while it had no stream. */
 export const CATCH_UP_LIMIT = 100;
 
+/** Everything beside "What happened" on an issue page, by issue id. */
+export const ISSUE_STORY_ROOT = "issue-story-details";
+export const DOWNLOAD_HISTORY_KEY = ["downloads", "history"];
+/** The number of series that every page shows, and the numbers of the dashboard. */
+const LIBRARY_COUNTS_KEY = ["dashboard", "library"];
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -124,7 +130,7 @@ export function collateralKeys(event: TimelineEvent): string[][] {
     return [["storyArcs"]];
   }
   if (event.subject_type === "issue" || event.subject_type === "annual") {
-    return [["wanted"]];
+    return [["wanted"], DOWNLOAD_HISTORY_KEY];
   }
   return [];
 }
@@ -141,22 +147,33 @@ export function movesIssue(event: TimelineEvent): boolean {
   return !(event.activity === "download" && event.status === "succeeded");
 }
 
-/** The pages and counts that show the issue whose status moved. */
+/** The pages and counts that show the issue whose status moved, or that was searched. */
 export function issueKeys(event: TimelineEvent): string[][] {
+  if (event.subject_type === "series") {
+    return event.status === "started" ? [] : [LIBRARY_COUNTS_KEY];
+  }
+  // The end of a search for one issue says what was found for it.
+  if (event.subject_type === "run") {
+    return event.scope_id &&
+      (event.scope_type === "issue" || event.scope_type === "annual")
+      ? [[ISSUE_STORY_ROOT, event.scope_id]]
+      : [];
+  }
   if (!movesIssue(event)) return [];
   // A manga volume is no issue, so it has no parent. Its id starts with the series'.
   const seriesId =
     event.parent_series_id ||
     /^(.+)-v[\d.]+$/.exec(event.subject_id)?.[1] ||
     null;
-  const keys = seriesId
-    ? [
-        ["series", seriesId],
-        ["issue-detail", seriesId, event.subject_id],
-      ]
-    : [];
+  const keys = [[ISSUE_STORY_ROOT, event.subject_id]];
+  if (seriesId) {
+    keys.push(
+      ["series", seriesId],
+      ["issue-detail", seriesId, event.subject_id],
+    );
+  }
   if (event.activity === "import" && event.status === "succeeded") {
-    keys.push(["series"], ["dashboard", "library"]);
+    keys.push(["series"], LIBRARY_COUNTS_KEY, ["storyArcs"]);
   }
   return keys;
 }

@@ -17,9 +17,11 @@ import {
   ACTIVITY_COALESCE_MS,
   ACTIVITY_PACE,
   CATCH_UP_LIMIT,
+  DOWNLOAD_HISTORY_KEY,
   IMPORTED_LIST_PACE,
   ISSUE_LIST_KEYS,
   ISSUE_PACE,
+  ISSUE_STORY_ROOT,
   LIBRARY_PACE,
   NO_TROUBLE,
   collateralKeys,
@@ -348,6 +350,8 @@ export function useServerEvents(enabled = true): UseServerEventsReturn {
           ["wanted"],
           ["storyArcs"],
           ["issue-detail"],
+          [ISSUE_STORY_ROOT],
+          DOWNLOAD_HISTORY_KEY,
           ["upcoming"],
         ]) {
           void refetch({ queryKey });

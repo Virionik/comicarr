@@ -509,6 +509,7 @@ export function useQueueIssue(): UseMutationResult<unknown, Error, string> {
       apiRequest("PUT", `/api/series/issues/${issueId}/queue`),
     onError: (error) => void rereadAfterLostAnswer(queryClient, error),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["issue-detail"] });
       queryClient.invalidateQueries({ queryKey: ["series"] });
       queryClient.invalidateQueries({ queryKey: ["wanted"] });
       queryClient.invalidateQueries({ queryKey: ["upcoming"] });
@@ -541,6 +542,7 @@ export function useUnqueueIssue(): UseMutationResult<unknown, Error, string> {
       apiRequest("PUT", `/api/series/issues/${issueId}/unqueue`),
     onError: (error) => void rereadAfterLostAnswer(queryClient, error),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["issue-detail"] });
       queryClient.invalidateQueries({ queryKey: ["series"] });
       queryClient.invalidateQueries({ queryKey: ["wanted"] });
       queryClient.invalidateQueries({ queryKey: ["upcoming"] });

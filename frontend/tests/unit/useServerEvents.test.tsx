@@ -204,9 +204,12 @@ describe("coalesced invalidation", () => {
       "activity/status",
       "activity/in-flight",
       "wanted",
+      "downloads/history",
+      "issue-story-details/9001",
       "series",
       "series/names",
       "dashboard/library",
+      "storyArcs",
     ]);
   });
 
@@ -244,6 +247,7 @@ describe("coalesced invalidation", () => {
       "series/names",
       "series/42",
       "wanted",
+      "dashboard/library",
     ]);
   });
 
@@ -793,8 +797,12 @@ describe("pages that show an issue", () => {
       watch(["upcoming"], [{ IssueID: "9001" }]),
       watch(["dashboard", "upcoming"], { releases: [{ IssueID: "9001" }] }),
       watch(["storyArcs", "a"], { issues: [{ IssueID: "9001" }] }),
+      watch(["storyArcs"], []),
+      watch(["downloads", "history", { limit: 50 }]),
+      watch(["issue-story-details", "9001"]),
     ];
     const unrelated = [
+      watch(["issue-story-details", "9002"]),
       watch(["series", "7"]),
       watch(["issue-detail", "42", "9002"]),
       watch(["storyArcs", "b"], { issues: [{ IssueID: "9002" }] }),
@@ -1260,7 +1268,13 @@ describe("hidden tab", () => {
     await comeBack();
 
     expect(invalidatedKeys()).toEqual(
-      expect.arrayContaining(["series", "wanted", "storyArcs"]),
+      expect.arrayContaining([
+        "series",
+        "wanted",
+        "storyArcs",
+        "issue-story-details",
+        "downloads/history",
+      ]),
     );
   });
 

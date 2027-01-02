@@ -390,6 +390,7 @@ export function useBulkQueueIssues(): UseMutationResult<
         apiRequest("PUT", `/api/series/issues/${id}/queue`),
       ),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["issue-detail"] });
       queryClient.invalidateQueries({ queryKey: ["wanted"] });
       queryClient.invalidateQueries({ queryKey: ["upcoming"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard", "upcoming"] });

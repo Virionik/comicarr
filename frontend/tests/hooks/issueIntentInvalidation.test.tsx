@@ -33,7 +33,7 @@ function wrapperFor(queryClient: ReturnType<typeof createTestQueryClient>) {
 }
 
 describe("issue intent mutations stale every status view", () => {
-  it("queue invalidates dashboard upcoming", async () => {
+  it("queue invalidates dashboard upcoming and the issue page", async () => {
     const queryClient = createTestQueryClient();
     const spy = vi.spyOn(queryClient, "invalidateQueries");
     const { result } = renderHook(() => useQueueIssue(), {
@@ -41,11 +41,13 @@ describe("issue intent mutations stale every status view", () => {
     });
     await result.current.mutateAsync("iss-1");
     await waitFor(() => {
-      expect(invalidatedKeys(spy)).toContain("dashboard/upcoming");
+      expect(invalidatedKeys(spy)).toEqual(
+        expect.arrayContaining(["dashboard/upcoming", "issue-detail"]),
+      );
     });
   });
 
-  it("unqueue invalidates dashboard upcoming", async () => {
+  it("unqueue invalidates dashboard upcoming and the issue page", async () => {
     const queryClient = createTestQueryClient();
     const spy = vi.spyOn(queryClient, "invalidateQueries");
     const { result } = renderHook(() => useUnqueueIssue(), {
@@ -53,11 +55,13 @@ describe("issue intent mutations stale every status view", () => {
     });
     await result.current.mutateAsync("iss-1");
     await waitFor(() => {
-      expect(invalidatedKeys(spy)).toContain("dashboard/upcoming");
+      expect(invalidatedKeys(spy)).toEqual(
+        expect.arrayContaining(["dashboard/upcoming", "issue-detail"]),
+      );
     });
   });
 
-  it("bulk queue invalidates dashboard upcoming", async () => {
+  it("bulk queue invalidates dashboard upcoming and the issue page", async () => {
     const queryClient = createTestQueryClient();
     const spy = vi.spyOn(queryClient, "invalidateQueries");
     const { result } = renderHook(() => useBulkQueueIssues(), {
@@ -65,7 +69,9 @@ describe("issue intent mutations stale every status view", () => {
     });
     await result.current.mutateAsync(["iss-1"]);
     await waitFor(() => {
-      expect(invalidatedKeys(spy)).toContain("dashboard/upcoming");
+      expect(invalidatedKeys(spy)).toEqual(
+        expect.arrayContaining(["dashboard/upcoming", "issue-detail"]),
+      );
     });
   });
 });
