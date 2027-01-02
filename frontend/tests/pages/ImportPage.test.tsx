@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "../mocks/server";
 import { createTestQueryClient, render, screen } from "../test-utils";
+import { IMPORT_POLL_MS } from "@/hooks/useImport";
 import ImportPage from "@/pages/ImportPage";
 import type { ImportGroup } from "@/types";
 
@@ -639,6 +640,97 @@ describe("ImportPage", () => {
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: "Search for a different series" }),
       );
+    });
+  });
+
+  describe("while it stays open", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const group = (name: string) =>
+      makeGroup({
+        DynamicName: `folder:${name}`,
+        ComicName: name,
+        files: [makeFile({ impID: name })],
+      });
+    const openPanel = () =>
+      screen.getByRole("complementary").getAttribute("aria-label");
+
+    /** The page with Manga B, and a way to let the next read give `answer`. */
+    async function openPage() {
+      const list = (...names: string[]) =>
+        HttpResponse.json({
+          imports: names.map(group),
+          pagination: {
+            total: names.length,
+            limit: 50,
+            offset: 0,
+            has_more: false,
+          },
+          summary: { group_count: names.length, file_count: names.length },
+        });
+      let reads = 0;
+      let answer = () => list("Manga B");
+      server.use(
+        http.get("/api/import", () => {
+          reads += 1;
+          return answer();
+        }),
+      );
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      render(<ImportPage />);
+      await screen.findByText("Manga B", { selector: "h2" });
+      return {
+        list,
+        reads: () => reads,
+        next: async (next: () => Response) => {
+          answer = next as typeof answer;
+          const before = reads;
+          await act(() => vi.advanceTimersByTimeAsync(IMPORT_POLL_MS));
+          await waitFor(() => expect(reads).toBeGreaterThan(before));
+        },
+      };
+    }
+
+    it("shows what a scan found by itself, and keeps the open group", async () => {
+      const { list, next } = await openPage();
+      expect(openPanel()).toBe("Pick a series for Manga B");
+
+      await next(() => list("Manga A", "Manga B"));
+
+      await screen.findByText("Manga A");
+      expect(openPanel()).toBe("Pick a series for Manga B");
+      await next(() => list("Manga A"));
+      await waitFor(() =>
+        expect(openPanel()).toBe("Pick a series for Manga A"),
+      );
+    });
+
+    it("leaves the list as it is for a minute after a press on it", async () => {
+      const { list, next, reads } = await openPage();
+      fireEvent.pointerDown(screen.getByRole("complementary"));
+      const before = reads();
+
+      await act(() => vi.advanceTimersByTimeAsync(3 * IMPORT_POLL_MS));
+      expect(reads()).toBe(before);
+
+      await act(() => vi.advanceTimersByTimeAsync(IMPORT_POLL_MS));
+      await next(() => list("Manga A", "Manga B"));
+      await screen.findByText("Manga A");
+    });
+
+    it("keeps the list when a later read fails", async () => {
+      const { next } = await openPage();
+      const refuse = () =>
+        HttpResponse.json({ error: "Away" }, { status: 500 });
+
+      await next(refuse);
+      // The one retry of a failed read.
+      await next(refuse);
+
+      expect(openPanel()).toBe("Pick a series for Manga B");
+      expect(screen.queryByText("Unable to load pending imports")).toBeNull();
     });
   });
 });

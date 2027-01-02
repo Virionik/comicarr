@@ -3,7 +3,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { errorText } from "@/lib/api";
 import { Trans } from "@lingui/react/macro";
 import { SEGMENTED_GROUP, SEGMENTED_ITEM } from "@/lib/segmented";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCheck, Inbox, RefreshCw, Search } from "lucide-react";
 import {
   useImportConfident,
@@ -129,6 +129,9 @@ function pendingSummary(groups: number, files: number): string {
   return t`${groupCount} · ${fileCount} awaiting review`;
 }
 
+/** How long the list stays as it is after the last press on it. */
+const HOLD_MS = 60 * 1000;
+
 export default function ImportPage() {
   const { limit, offset, nextPage, prevPage, resetPage, leaveEmptyPage } =
     useServerPage(50);
@@ -142,13 +145,24 @@ export default function ImportPage() {
   const [matchingGroup, setMatchingGroup] = useState<ImportGroup | null>(null);
   const [matchTrigger, setMatchTrigger] = useState<HTMLElement | null>(null);
   const [matchTriggerId, setMatchTriggerId] = useState<string | null>(null);
+  // Groups that land can push the open one, and what is typed in it, off the page.
+  const [isHeld, setIsHeld] = useState(false);
+  const release = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hold = () => {
+    clearTimeout(release.current);
+    release.current = setTimeout(() => setIsHeld(false), HOLD_MS);
+    setIsHeld(true);
+  };
 
-  const { data, isLoading, isFetching, error, refetch } = useImportPending(
-    limit,
-    offset,
-    bucket,
-    search,
-  );
+  const {
+    data,
+    isLoading,
+    isFetching,
+    error: loadError,
+    refetch,
+  } = useImportPending(limit, offset, bucket, search, isHeld);
+  // The list is read again all the time. One read that fails does not take it away.
+  const error = data ? null : loadError;
   const imports = data?.imports || [];
   const pagination = data?.pagination;
   const isPastTheEnd =
@@ -205,6 +219,10 @@ export default function ImportPage() {
       : openRowId === null || isMobile
         ? null
         : (rowIds[0] ?? null);
+  // A group that arrives above the open one must not take its place.
+  if (resolvedOpenId !== null && resolvedOpenId !== openRowId) {
+    setOpenRowId(resolvedOpenId);
+  }
   const openGroup =
     imports.find((group) => getImportGroupRowId(group) === resolvedOpenId) ??
     null;
@@ -560,6 +578,8 @@ export default function ImportPage() {
             !error &&
             (imports.length > 0 ? (
               <div
+                onPointerDown={hold}
+                onKeyDown={hold}
                 className={
                   openGroup
                     ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]"

@@ -106,16 +106,18 @@ function renderPanel(
     onDelete: vi.fn(),
     onSearchDifferent: vi.fn(),
   };
-  render(
+  const view = (own: typeof props = {}) => (
     <ImportPickPanel
       group={group()}
       bucket="needs_pick"
       rowId="row"
       {...handlers}
       {...props}
-    />,
+      {...own}
+    />
   );
-  return handlers;
+  const { rerender } = render(view());
+  return { ...handlers, update: (own: typeof props) => rerender(view(own)) };
 }
 
 describe("importPick helpers", () => {
@@ -244,6 +246,32 @@ describe("ImportPickPanel", () => {
     expect(handlers.onImport).toHaveBeenCalledWith(
       expect.objectContaining({ comic_id: "4050-9", in_library: false }),
     );
+  });
+
+  it("keeps its series and searches the provider once when the group gains a file", async () => {
+    const local = vi.fn();
+    const remote = vi.fn(() =>
+      HttpResponse.json({ candidates: [], query: "BLAME!" }),
+    );
+    server.use(
+      http.post("/api/import/candidates", () => {
+        local();
+        return HttpResponse.json(panel({ candidates: [candidate()] }));
+      }),
+      http.post("/api/import/candidates/remote", remote),
+    );
+    const { update } = renderPanel();
+    await waitFor(() => expect(remote).toHaveBeenCalledTimes(1));
+
+    const { files } = group();
+    update({
+      group: group({ files: [...files, { ...files[0], impID: "c" }] }),
+    });
+
+    expect(screen.getByRole("radio", { name: /BLAME!/ })).toBeTruthy();
+    await waitFor(() => expect(local).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(remote).toHaveBeenCalledTimes(1);
   });
 
   it("offers Unignore for ignored files and leaves the provider alone when remembered", async () => {

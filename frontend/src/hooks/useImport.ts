@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryClient,
   useQuery,
   useMutation,
@@ -52,11 +53,15 @@ interface RefreshImportResponse {
   arriving?: number;
 }
 
+/** How old the review list gets while it is on screen. */
+export const IMPORT_POLL_MS = 15 * 1000;
+
 export function useImportPending(
   limit = 50,
   offset = 0,
   bucket: ImportBucket = "needs_pick",
   search = "",
+  isHeld = false,
 ): UseQueryResult<ImportPendingResponse> {
   const q = search.trim();
   return useQuery({
@@ -69,6 +74,8 @@ export function useImportPending(
         }`,
       ),
     staleTime: 30 * 1000, // 30 seconds - imports may change frequently
+    // A scan runs on its own when files land, and nothing tells the page.
+    refetchInterval: isHeld ? false : IMPORT_POLL_MS,
   });
 }
 
@@ -84,17 +91,23 @@ export function useImportCandidates(
       }),
     enabled: impIds.length > 0,
     staleTime: 30 * 1000,
+    // The open group can gain files. Its series stay on screen meanwhile.
+    placeholderData: keepPreviousData,
   });
 }
 
-/** Series not in the library yet; costs a provider search, so it is cached long. */
+/**
+ * Series not in the library yet; costs a provider search, so it is cached long,
+ * and by group: the search is for its name, whatever files it gains.
+ */
 export function useImportRemoteCandidates(
+  groupId: string,
   impIds: string[],
   contentType: "comic" | "manga",
   enabled = true,
 ): UseQueryResult<ImportRemoteCandidates> {
   return useQuery({
-    queryKey: ["importRemoteCandidates", impIds, contentType],
+    queryKey: ["importRemoteCandidates", groupId, contentType],
     queryFn: () =>
       apiRequest<ImportRemoteCandidates>(
         "POST",

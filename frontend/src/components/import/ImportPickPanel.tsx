@@ -109,6 +109,7 @@ export default function ImportPickPanel({
   const panelQuery = useImportCandidates(impIds);
   const panel = panelQuery.data;
   const remoteQuery = useImportRemoteCandidates(
+    rowId,
     impIds,
     detectImportSearchMode(group),
     !!panel && wantsProviderSearch(panel),
