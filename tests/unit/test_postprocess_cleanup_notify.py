@@ -129,6 +129,29 @@ def test_mega_ddl_folder_is_kept_after_its_file_goes(tmp_path):
     assert not (mega / "Saga 001.cbz").exists()
 
 
+@pytest.mark.parametrize("file_there", [True, False])
+@pytest.mark.parametrize("nzb_name", ["Saga 001.cbz", "Manual Run"])
+def test_a_folder_that_was_set_up_for_downloads_is_kept(tmp_path, nzb_name, file_there):
+    monitored = tmp_path / "complete" / "comics"
+    monitored.mkdir(parents=True)
+    if file_there:
+        (monitored / "Saga 001.cbz").write_bytes(b"x")
+    (tmp_path / "link").symlink_to(monitored)
+    stage, _ = _stage()
+    of_scan = nzb_name == "Manual Run"
+
+    stage.tidy(
+        _cleanup_context(
+            monitored.parent if of_scan else monitored, nzb_name=nzb_name, kept_folders=(str(tmp_path / "link"),)
+        ),
+        del_nzbdir=True,
+        sub_path=str(monitored) if of_scan else None,
+        filename="Saga 001.cbz",
+    )
+
+    assert monitored.is_dir() and not list(monitored.iterdir())
+
+
 def test_manual_run_removes_only_the_named_file_from_the_watch_folder(tmp_path):
     (tmp_path / "Saga 001.cbz").write_bytes(b"x")
     (tmp_path / "Other 001.cbz").write_bytes(b"y")

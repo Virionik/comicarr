@@ -38,7 +38,7 @@ from comicarr.app.common.placement import OnExisting, Outcome, Purpose, is_same_
 from comicarr.app.common.redaction import redacted_traceback
 from comicarr.app.core import db, logger, runtime
 from comicarr.app.core.tables import annuals, comics, issues, snatched, storyarcs, weekly
-from comicarr.app.downloads import journal, release_evidence
+from comicarr.app.downloads import journal, pp_commands, release_evidence
 from comicarr.app.downloads import service as downloads_service
 from comicarr.app.downloads.pp_commands import safe_walk
 from comicarr.app.library.presence import library_is_missing
@@ -382,6 +382,11 @@ class PostProcessCleanupContext:
     log_module: str = "[POST-PROCESSING]"
     cache_dir: str | None = None
     placed_path: str | None = None
+    # The folders a person set up for downloads. They stay, also when they are empty.
+    kept_folders: tuple = ()
+
+    def keeps_folder(self, folder):
+        return os.path.realpath(folder) in {os.path.realpath(kept) for kept in self.kept_folders}
 
     def is_placed_file(self, path):
         # Tagging may have moved a cache copy over the download. Check the
@@ -481,6 +486,8 @@ class PostProcessCleanupStage:
     def _remove_folder_or_file(self, context, tmp_folder, filename, *, keep_mega):
         module = context.log_module
         if not os.listdir(tmp_folder):
+            if context.keeps_folder(tmp_folder):
+                return
             self._log.fdebug("%s Tidying up. Deleting original folder location : %s" % (module, tmp_folder))
             os.rmdir(tmp_folder)
             self._narrate("Removed temporary directory : %s" % tmp_folder)
@@ -496,6 +503,10 @@ class PostProcessCleanupStage:
             return
         if os.listdir(tmp_folder):
             self._not_empty(module, tmp_folder)
+            return
+        if context.keeps_folder(tmp_folder):
+            # The comic lay in the folder itself, next to those of others, as a torrent of one file does.
+            self._log.fdebug("%s Keeping the download folder: %s" % (module, tmp_folder))
             return
         if keep_mega and context.ddl_location and os.path.join(context.ddl_location, "mega") == tmp_folder:
             self._log.fdebug(
@@ -873,6 +884,7 @@ class PostProcessRun:
                 log_module=self.module,
                 cache_dir=getattr(config, "CACHE_DIR", None),
                 placed_path=placed_path,
+                kept_folders=tuple(pp_commands.configured_roots(config)),
             ),
             odir,
             del_nzbdir=del_nzbdir,

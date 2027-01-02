@@ -577,6 +577,20 @@ def test_a_job_without_a_folder_of_its_own_is_only_that_file(sab):
     assert other.exists()
 
 
+def test_the_monitored_folder_stays_when_its_last_comic_is_imported(sab):
+    """With "comics*" as the category folder a comic lies in the folder itself."""
+    downloads = {
+        pipeline.ISSUE_ID: (pipeline.RELEASE, RANDOM),
+        SECOND: (pipeline.RELEASE.replace("001", "002"), RANDOM.replace("6", "7")),
+    }
+    for issue_id, (release, file) in downloads.items():
+        sab.lands(sab.grab(release, issue_id), file, name=release, folder=sab.finished)
+        sab.scan(3)
+
+        assert sab.status(issue_id) == "Downloaded"
+        assert sab.finished.is_dir() and not list(sab.finished.iterdir())
+
+
 def test_a_failure_here_does_not_stop_the_folder_monitor(sab, monkeypatch):
     monkeypatch.setattr(left_behind.folder_watch, "outstanding", lambda *_args, **_kwargs: 1 / 0)
     pipeline.write_download(sab.finished / pipeline.FILENAME)

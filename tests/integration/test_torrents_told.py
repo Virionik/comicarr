@@ -133,6 +133,8 @@ def test_a_comic_whose_name_says_nothing_is_imported_as_what_was_asked_for(torre
     assert len(torrents.placed()) == 1
     assert torrents.told() == []
     assert journal.read_one(pipeline.release_key())["stage"] == journal.POST_PROCESSED
+    # A torrent of one file lies in the monitored folder itself, which must not go with it.
+    assert torrents.finished.is_dir()
 
 
 def test_a_comic_next_to_other_downloads_is_the_only_one_taken(torrents):
