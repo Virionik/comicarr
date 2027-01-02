@@ -101,6 +101,8 @@ class AppContext:
     background_workers: object = field(default_factory=BackgroundWorkerRegistry)
 
     event_bus: object = None
+    # Changes that no activity event tells of, so that the pages open elsewhere can tell.
+    untold_changes: int = 0
 
     cv_session: object = None
     cv_rate_limiter: object = None

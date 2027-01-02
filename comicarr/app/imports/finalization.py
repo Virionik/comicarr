@@ -616,6 +616,9 @@ def finalize_manual_match(
         logger.error("[IMPORT-MATCH] [%s] %s" % (error.phase, error))
         raise error from e
 
+    # No activity event tells of it.
+    runtime.current().untold_changes += 1
+
     # After commit and outside the lock: a tagging failure must not roll back
     # a finished import.
     try:

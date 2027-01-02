@@ -142,6 +142,25 @@ def test_scalar_import_id_is_treated_as_one_identifier(tmp_path):
     assert result.matched == 1
 
 
+def test_an_import_is_counted_for_the_open_pages_and_a_refused_one_is_not(tmp_path, monkeypatch):
+    source = tmp_path / "chapter.cbz"
+    target_directory = tmp_path / "library"
+    source.write_text("chapter")
+    target_directory.mkdir()
+    monkeypatch.setattr(runtime.current(), "untold_changes", 4)
+
+    with _environment([], target_directory), pytest.raises(finalization.ImportFinalizationError):
+        finalization.finalize_manual_match(_ctx(), ["imp-1"], "mal-123")
+    assert runtime.current().untold_changes == 4
+
+    with (
+        _environment([_row("imp-1", source)], target_directory),
+        patch("comicarr.app.series.rescan.rescan_series"),
+    ):
+        finalization.finalize_manual_match(_ctx(), ["imp-1"], "mal-123")
+    assert runtime.current().untold_changes == 5
+
+
 def test_unexpected_failure_uses_public_error_type():
     with patch.object(finalization.import_queries, "get_import_rows", side_effect=RuntimeError("database offline")):
         with pytest.raises(finalization.ImportFinalizationError, match="database offline") as exc_info:

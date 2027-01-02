@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient, type Query } from "@tanstack/react-query";
+import { hashKey, useQueryClient, type Query } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/toast";
 import type { ActivityStatusResponse } from "@/hooks/useActivityStatus";
 import {
@@ -96,7 +96,12 @@ const ARC_MISSING = "missing";
 function isChangeable({ queryKey: [root, id, part] }: Query): boolean {
   if (root === "series") return id !== undefined && id !== "names" && !part;
   if (root === "storyArcs") return part !== ARC_MISSING;
-  return root === "wanted" || root === "issue-detail" || root === "upcoming";
+  return (
+    root === "wanted" ||
+    root === "issue-detail" ||
+    root === "upcoming" ||
+    (root === "dashboard" && id !== "scan-targets")
+  );
 }
 
 /** Asks without following a redirect to a sign-in page. */
@@ -558,6 +563,20 @@ export function useServerEvents(enabled = true): UseServerEventsReturn {
       });
     };
 
+    /** Every page asks for the status each half minute. */
+    let knownChanges = queryClient.getQueryData<ActivityStatusResponse>(
+      ACTIVITY_STATUS_QUERY_KEY,
+    )?.changes;
+    const stopCounting = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success") return;
+      if (event.query.queryHash !== hashKey(ACTIVITY_STATUS_QUERY_KEY)) return;
+      const { changes } = event.query.state.data as ActivityStatusResponse;
+      if (changes === knownChanges) return;
+      const isFirst = knownChanges === undefined;
+      knownChanges = changes;
+      if (!isFirst) void rereadPages();
+    });
+
     // An open stream stays open when the session ends. What shows it then is a
     // request that fails, and every page asks for something each half minute.
     const stopWatching = queryClient.getQueryCache().subscribe((event) => {
@@ -642,6 +661,7 @@ export function useServerEvents(enabled = true): UseServerEventsReturn {
     return () => {
       isMounted = false;
       stopWatching();
+      stopCounting();
 
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", retryIfDisconnected);

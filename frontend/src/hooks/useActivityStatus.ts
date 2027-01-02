@@ -16,6 +16,8 @@ export interface ActivityStatusResponse {
    */
   recovery_pending?: number;
   attention: number;
+  /** Goes up when a page, here or on another device, changed something. */
+  changes?: number;
 }
 
 /**

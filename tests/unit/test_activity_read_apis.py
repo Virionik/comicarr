@@ -934,6 +934,55 @@ def test_in_flight_endpoint_returns_same_rows_as_count(activity_db):
         assert status.json()["in_flight"] == body["total"]
 
 
+def test_status_counts_the_changes_that_no_event_tells(activity_db, monkeypatch):
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    from comicarr.app.activity.router import router
+    from comicarr.app.core import runtime
+    from comicarr.app.core.middleware import CSRFMiddleware
+    from comicarr.app.core.security import require_session
+
+    monkeypatch.setattr(runtime.current(), "untold_changes", 0)
+    app = FastAPI()
+    app.state.ctx = runtime.current()
+    app.add_middleware(CSRFMiddleware)
+    app.include_router(router)
+    app.dependency_overrides[require_session] = lambda: "test-user"
+
+    @app.api_route("/api/series/1/pause", methods=["GET", "PUT"])
+    def change():
+        return {}
+
+    @app.post("/api/search/comics")
+    def search():
+        return {}
+
+    @app.put("/api/storyarcs/refused")
+    def refused():
+        raise HTTPException(status_code=409)
+
+    @app.post("/mcp/call")
+    def call():
+        return {}
+
+    with TestClient(app, headers={"X-Requested-With": "ComicarrFrontend"}) as client:
+
+        def changes():
+            return client.get("/api/activity/status").json()["changes"]
+
+        assert changes() == 0
+        client.get("/api/series/1/pause")
+        assert client.put("/api/storyarcs/refused").status_code == 409
+        assert client.post("/mcp/call").status_code == 200
+        assert client.post("/api/search/comics").status_code == 200
+        client.put("/api/series/1/pause", headers={"X-Requested-With": "other"})
+        assert changes() == 0
+        client.put("/api/series/1/pause")
+        client.put("/api/series/1/pause")
+        assert changes() == 2
+
+
 def test_router_registers_session_protected_routes():
     """Auth class matches other operator APIs (require_session dependency)."""
     from comicarr.app.activity.router import router

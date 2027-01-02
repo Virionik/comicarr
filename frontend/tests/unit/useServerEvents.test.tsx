@@ -1003,6 +1003,70 @@ describe("a change that no event tells", () => {
   });
 });
 
+describe("a change that the status counts", () => {
+  const status = (changes?: number) =>
+    queryClient.setQueryData(ACTIVITY_STATUS_QUERY_KEY, {
+      in_flight: 0,
+      attention: 0,
+      changes,
+    });
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(SETTLE_MS));
+
+  it("is on the open page without a reload, and without the large reads", async () => {
+    const pages = [
+      ["series", "42"],
+      ["wanted", "50"],
+      ["dashboard", "library"],
+    ].map((key) => watch(key, {}));
+    const others = [["series"], ["dashboard", "scan-targets"], ["config"]].map(
+      (key) => watch(key, {}),
+    );
+    mount();
+    act(() => void status(3));
+    await settle();
+    for (const read of pages) expect(read).toHaveBeenCalledTimes(1);
+
+    act(() => void status(4));
+    await settle();
+    for (const read of pages) expect(read).toHaveBeenCalledTimes(2);
+    for (const read of others) expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads once after a restart, and never for the same number", async () => {
+    const page = watch(["series", "42"], {});
+    act(() => void status(7));
+    mount();
+    for (const changes of [7, 7, 0, 0, 0]) {
+      act(() => void status(changes));
+      await settle();
+    }
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
+  it("is never told by an older server", async () => {
+    const page = watch(["series", "42"], {});
+    mount();
+    for (let i = 0; i < 3; i += 1) {
+      act(() => void status(undefined));
+      await settle();
+    }
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not overwrite a change that is being saved", async () => {
+    const page = watch(["series", "42"], {});
+    act(() => void status(1));
+    mount();
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationFn: () => new Promise(() => {}) })
+      .execute(undefined);
+    act(() => void status(2));
+    await settle();
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a long run of events", () => {
   const run = async (count: number, gap: number) => {
     for (let i = 1; i <= count; i += 1) {

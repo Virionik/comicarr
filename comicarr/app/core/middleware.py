@@ -30,6 +30,15 @@ CSRF_EXEMPT_PREFIXES = (
     "/mcp",
 )
 
+# What the web UI changes here can be on a page that is open elsewhere. Its
+# other requests change no such page (searches, tests, settings, a sign-in), or
+# an activity event tells of them.
+UNTOLD_CHANGE_PREFIXES = ("/api/series", "/api/storyarcs")
+
+
+def _is_under(path, prefixes):
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in prefixes)
+
 
 class CSRFMiddleware(BaseHTTPMiddleware):
     """Require X-Requested-With header on state-changing requests.
@@ -37,18 +46,26 @@ class CSRFMiddleware(BaseHTTPMiddleware):
     Combined with SameSite=Strict cookies, this provides CSRF protection.
     Cross-origin requests with custom headers trigger CORS preflight,
     which is rejected (no CORS policy configured).
+
+    No activity event tells of a Want, Skip, Pause or Delete. So the requests
+    for a series or an arc are counted for the pages open elsewhere (``changes``
+    of ``GET /api/activity/status``).
     """
 
     async def dispatch(self, request: Request, call_next):
         if request.method in ("POST", "PUT", "DELETE", "PATCH"):
             path = request.url.path
-            exempt = any(path == prefix or path.startswith(prefix + "/") for prefix in CSRF_EXEMPT_PREFIXES)
-            if not exempt:
+            if not _is_under(path, CSRF_EXEMPT_PREFIXES):
                 if request.headers.get("X-Requested-With") != "ComicarrFrontend":
                     return JSONResponse(
                         status_code=403,
                         content={"detail": "CSRF validation failed"},
                     )
+                response = await call_next(request)
+                ctx = getattr(request.app.state, "ctx", None)
+                if ctx and response.status_code < 400 and _is_under(path, UNTOLD_CHANGE_PREFIXES):
+                    ctx.untold_changes += 1
+                return response
         return await call_next(request)
 
 

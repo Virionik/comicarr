@@ -394,6 +394,18 @@ class TestMangadexNewChapterCheck:
         key_dict = first_call[0][2]
         assert key_dict["IssueID"] == "md-abc123-ch1"
 
+    @pytest.mark.parametrize(("known", "told"), [([], 1), ([{"IssueID": "md-abc123-ch1", "ChapterNumber": "1"}], 0)])
+    @patch("comicarr.app.search.rss_feeds.db")
+    @patch("comicarr.app.manga.mangadex.get_all_chapters")
+    def test_open_pages_are_told_of_new_chapters_only(self, mock_get_chapters, mock_db, known, told):
+        mock_db.select_all.side_effect = [[_make_series()], known]
+        mock_get_chapters.return_value = [{"id": "ch-uuid-1", "chapter": "1", "volume": None, "title": "Ch 1"}]
+        before = runtime.current().untold_changes
+
+        mangadexNewChapterCheck()
+
+        assert runtime.current().untold_changes == before + told
+
     @patch("comicarr.app.search.rss_feeds.db")
     @patch("comicarr.app.manga.mangadex.get_all_chapters")
     def test_skips_existing_chapters(self, mock_get_chapters, mock_db):

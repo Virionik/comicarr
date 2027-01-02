@@ -1531,5 +1531,7 @@ def mangadexNewChapterCheck():
         if new_count > 0:
             logger.info("[MANGA-RSS] Added %d new wanted chapter(s) for %s" % (new_count, comic_name))
             total_new += new_count
+            # No activity event tells of these.
+            runtime.current().untold_changes += 1
 
     logger.info("[MANGA-RSS] MangaDex check complete — added %d new wanted chapter(s) total" % total_new)

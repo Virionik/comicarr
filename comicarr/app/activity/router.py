@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from comicarr.app.activity import service
 from comicarr.app.activity.queries import TIMELINE_LIMIT_DEFAULT, TIMELINE_LIMIT_MAX, TIMELINE_LIMIT_MIN
+from comicarr.app.core import runtime
 from comicarr.app.core.security import require_session
 
 router = APIRouter(prefix="/api/activity", tags=["activity"])
@@ -69,8 +70,11 @@ def get_status():
     ``recovery_pending`` = the subset of those run items that has survived a
     restart — a qualifier on ``in_flight``, not an addition to it (#555).
     ``attention`` = unresolved band count. Never aggregates activity_events.
+    ``changes`` = changes since the start that no activity event tells of.
     """
-    return service.get_status()
+    # Counted first: a change that is missing here is told next time.
+    changes = runtime.current().untold_changes
+    return {**service.get_status(), "changes": changes}
 
 
 @router.get("/in-flight", dependencies=[Depends(require_session)])

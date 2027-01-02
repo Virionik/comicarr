@@ -535,6 +535,12 @@ library: unavailable · api: offline · unreachable
 | `K need attention` | Same `AttentionView` as the Timeline preview |
 | `idle` | both open-work counts zero and attention zero |
 
+The same answer carries `changes`: how many changes since the start wrote no
+activity event. These are the requests of the web UI for a series or an arc,
+the files that are filed from the Import page or by the inbox scan, and the
+chapters that the MangaDex check adds. A page that sees the number move reads
+itself again, as it does after a time without a stream.
+
 **Why `M` is now trustworthy (#555).** Crash replay is a *re-driver*, not a
 reaper: it re-queues every non-terminal run item at startup. That is right for
 an obligation a restart interrupted and wrong for one that cannot make progress
