@@ -329,6 +329,26 @@ def test_wanted_scan_keeps_first_eligible_source_per_issue_id(rss_watchlist, mon
     assert _seen_ids() == {"2"}
 
 
+def test_an_issue_without_a_store_date_does_not_stop_the_search_for_all(rss_watchlist, monkeypatch):
+    # An imported series keeps the missing store date of ComicVine as NULL.
+    _seed_watchlist(
+        _wanted("1"), _wanted("2").values(ReleaseDate=None), _wanted("3", release_date="2024-05-01"), _wanted("4")
+    )
+    queued = []
+    monkeypatch.setattr(rss_watchlist.search, "search_providers_available", lambda _config: True)
+    monkeypatch.setattr(
+        rss_watchlist.search,
+        "_queue_run_commands",
+        lambda commands, *_args, **_kwargs: queued.extend(command.issueid for command in commands) or 0,
+    )
+
+    rss_watchlist.search.searchforissue()
+    rss_watchlist.search.searchforissue(rsschecker="yes")
+
+    assert queued == ["3", "1", "4", "2"]
+    assert _seen_ids() == {"1", "2", "3", "4"}
+
+
 def test_rss_scan_skips_when_a_pass_is_running_without_touching_searchlock(rss_watchlist):
     _seed_watchlist(_wanted("1"))
     assert try_acquire_pass() is True

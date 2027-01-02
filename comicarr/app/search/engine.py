@@ -36,7 +36,6 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import replace
 from email.utils import parsedate_to_datetime
-from operator import itemgetter
 from threading import Lock
 from urllib.parse import urljoin
 
@@ -2597,7 +2596,8 @@ def searchforissue(
                     waiting = waiting_searches()
                     had_their_turn = searched_while_others_wait()
                 series_by_id = {}
-                scan_results = sorted(results, key=itemgetter("StoreDate"), reverse=True)
+                # An imported series has issues with no store date at all.
+                scan_results = sorted(results, key=lambda row: row["StoreDate"] or "", reverse=True)
                 if rsschecker:
                     rss_budget = PassBudget(PASS_RSS_WANTED)
                     for issue_id in rss_ineligible_ids:

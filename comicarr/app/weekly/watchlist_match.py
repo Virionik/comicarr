@@ -152,7 +152,8 @@ def upcoming_update(
             elif all([issuechk["DigitalDate"] is not None, issuechk["DigitalDate"] != "0000-00-00"]):
                 issue_checkdate = issuechk["DigitalDate"]
             else:
-                issue_checkdate = issuechk["IssueDate"]
+                # An imported series has issues with no date at all. Those get a refresh below.
+                issue_checkdate = issuechk["IssueDate"] or "0000-00-00"
 
             wkds = datetime.datetime.strptime(wk_info["startweek"], "%B %d, %Y")
             wkstr = wkds - datetime.timedelta(days=2)

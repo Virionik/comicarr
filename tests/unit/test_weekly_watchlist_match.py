@@ -111,6 +111,16 @@ def test_pulled_skipped_issue_becomes_wanted(engine, series_refresh):
     series_refresh.assert_called_once_with(["100"], calledfrom="weekly")
 
 
+@pytest.mark.parametrize("no_date", [None, "0000-00-00"])
+def test_an_issue_without_any_date_is_matched_and_refreshed(engine, series_refresh, no_date):
+    _insert_issue(engine, "Wanted", no_date)
+
+    result = watchlist_match.upcoming_update("100", "Absolute Batman", "5", "2024-03-06", weekinfo=WEEK)
+
+    assert result == {"Status": "Wanted", "ComicID": "100", "IssueID": "i5"}
+    series_refresh.assert_called()
+
+
 def test_downloaded_issue_keeps_its_status(engine, series_refresh):
     _insert_issue(engine, "Downloaded", "2024-03-06")
 
