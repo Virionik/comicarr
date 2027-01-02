@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.69.2
+
+### Patch Changes
+
+- 7f37f10: One bad file in the downloads folder or the import inbox no longer keeps everything else from being imported. Comicarr skips a file whose name is not valid UTF-8, or one in the downloads folder that it cannot read, and tells you in the log. If a check of the downloads folder does fail, Folder Monitor now shows as failed in the list of jobs, where it used to show as finished.
+- 94ee003: Comicarr now finds older issues of well-known comics, such as Batman #1 of 2011. An indexer lists only the newest 100 releases for a search, and a release after those was never seen. When the list was cut and has nothing for the issue, Comicarr asks once more with the year. Also, when Interactive search finds more than 200 releases, it now keeps the ones that match instead of the first 200.
+- 6536017: Releases of a mini-series named with dots, such as "Nightfall.03.of.05.2026.Digital", are now found by the search. Comicarr read "2026" as the issue number and refused them.
+  Manga chapters named with dots, such as "Nightfall.c048.2026.Digital", are now filed after the download. Comicarr read "048.2026" as the chapter number, so the download ended up in Needs you.
+- 52489e6: Searching GetComics for an issue of a well-known comic that is not there no longer holds up every other search for so long. "Batman 5" finds every post with a Batman and a 5 in its text, and Comicarr read all of them in pages of 20 with a 15 second pause before each. A long list is now read in pages of 100, up to 1,000 posts, and then Comicarr looks for a pack by the year of the series and of the issue.
+- 74d258b: More pages follow a download or an import without a reload: the download history, the list of story arcs, the search results and attempts on an issue's page, and the number of series after you add one. An issue's page also shows the right status after you press Want or Skip for it on another page.
+- a061664: The Import page now shows files that land in the import inbox while it is open, and all of a large scan. It used to stay as it was until you opened it again. The group you have open, what you type and what you selected stay in place.
+- 7a71018: Comicarr no longer deletes your watched folder after it imports the last comic in it. This could happen when a download put its comic straight into that folder, as a torrent of one file does, and the file name alone did not say which issue it was. After that the folder was missing and nothing in it was imported.
+- 677a78d: New chapters of a manga you follow are now always marked Wanted. Comicarr left a new chapter on Skipped for good when it came out in another language first, or when the series was refreshed before the daily check for new chapters.
+- bd6a13d: Story Arcs in the OPDS catalog now lists every story arc you have a file of. Before, the folder was empty in reading apps for most arcs, such as arcs you had just added and arcs that came from Mylar3. Issues you took out of an arc are no longer in its OPDS list.
+- 252b564: An open page now shows, within about half a minute, changes that used to need a reload: a file that the import inbox filed by itself, a new chapter that the MangaDex check found, and Want, Skip, Pause or Delete pressed on another device. The list of series in the Library is not part of this yet.
+- b2e9756: Adding, renaming or removing indexers no longer fails with "Failed to persist provider configuration" because of an indexer that you removed earlier. Comicarr also starts again when `config.ini` lists the same indexers in another order than its database.
+- c97943a: A downloaded comic is now filed when the pull list names its series in another way than your library, such as "Wolverine" for "Wolverine: Deep Cut", or does not list a series that started this year. Comicarr said "no issue in the library matches the downloaded file" and left the comic under Needs you.
+- 65fe045: "Search missing" now works for a series with more than about 1,000 missing issues or chapters, such as a long manga. Before, it ended with an error and searched for nothing.
+- f46b1de: Comicarr now finds one-shots and annuals that are posted without an issue number, such as "Star Wars - IG-88 (2021) (Digital)", in the year they come out. Until now it asked only for number 1 and refused other names until the year was over. This holds for a series with one issue, when the name and the year match. Names that say something else, such as "TPB" or "v01", are still refused. A search that finds nothing costs one request more for each indexer.
+- 89a8757: One Wanted issue without a store date no longer stops the automatic search and the RSS check for the whole library. An import that adds a new series can store such issues, and every run ended with an error since. The pull list also marks an issue without any date as Wanted again.
+
 ## 0.69.1
 
 ### Patch Changes
