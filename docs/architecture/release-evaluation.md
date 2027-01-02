@@ -147,6 +147,17 @@ exactly one issue the volume number is left out of such a name before it is read
 and the rescan. The words around the number must be the whole series name, and a
 volume number on record must be the same. The year still has to fit.
 
+A series that is over in its first year is called a one-shot only from the next year
+on. Until then it is `Print`, and so is one whose type nobody gave. While it has
+issue 1 and no other, its releases may leave out the number: "Series (2025) (Digital)"
+is read as "Series 001 (2025)". `library/single_issue_names.py` decides this for the
+search, the import of a known download and the rescan. Such a name holds the whole
+series name, the year of the issue or the series, and tags of a comic, and nothing
+else: a word such as "TPB" or a number after the year refuses it, also without brackets.
+A name without a tag counts only on GetComics, because on an indexer it can be a film. In
+the series folder such a file counts only while the issue has no other file. If the first
+query has no match, the indexer is asked once for the name and the year.
+
 A search for annual 1 or a one-shot also asks for the name alone. It accepts only
 number 1 or a name without a number ("Annual 1998" and "Annual 98 (1998)" count as
 that), and a stated v1 doesn't excuse the year of an older annual or one-shot.

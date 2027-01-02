@@ -25,7 +25,7 @@ from comicarr.app.common import dates as common_dates
 from comicarr.app.common import series_kind
 from comicarr.app.core import db, logger, runtime
 from comicarr.app.core.tables import annuals, comics, issues, snatched
-from comicarr.app.library import directories, filechecker, filers
+from comicarr.app.library import directories, filechecker, filers, single_issue_names
 from comicarr.app.library.presence import library_is_missing
 from comicarr.app.series.bare_files import bare_files
 
@@ -78,6 +78,17 @@ def _wrongly_linked(rows, roster, annual_files):
         return set()
     grabs = db.select_all(select(snatched.c.IssueID).where(snatched.c.IssueID.in_(linked)))
     return linked - {row["IssueID"] for row in grabs}
+
+
+def _has_a_file(series, issue, files, unnumbered, retained):
+    """Whether the only ``issue`` of ``series`` has a file besides the ``unnumbered`` ones, which can be a book."""
+    from comicarr.app.acquisition.evidence import has_verified_library_file
+
+    if any(re.fullmatch(r"#?0*1", item["JusttheDigits"] or "") for item in files):
+        return True
+    return issue["Location"] not in {item["ComicFilename"] for item in unnumbered} and has_verified_library_file(
+        series["ComicLocation"], issue["Location"], retained
+    )
 
 
 def _roster_by_number(roster):
@@ -238,12 +249,14 @@ def force_rescan(ComicID, archive=None, module=None, recheck=False, files=None):
     own_names = "%s %s" % (rescan["ComicName"], rescan["AlternateSearch"] or "")
     skip_annuals = not runtime.current().config.ANNUALS_ON and not _ANNUAL.search(own_names)
     annual_files = set()
+    unnumbered = []
     for ca in fca:
         for cla in ca.get("comiclist", []):
             if skip_annuals and _ANNUAL.search(cla.get("ComicName") or ""):
                 annual_files.add(cla["ComicFilename"])
                 comiccnt -= 1
                 continue
+            names_it = False
             try:
                 if (booktype in ("TPB", "GN", "HC") and iscnt > 1) or (
                     booktype == "One-Shot" and iscnt == 1 and cla["JusttheDigits"] is None
@@ -256,6 +269,9 @@ def force_rescan(ComicID, archive=None, module=None, recheck=False, files=None):
                         just_the_digits = re.sub("[^0-9]", "", cla["JusttheDigits"]).strip()
                 else:
                     just_the_digits = cla["JusttheDigits"]
+                    names_it = iscnt == 1 and single_issue_names.names_it(
+                        cla["ComicFilename"], rescan["ComicName"], ComicID
+                    )
             except Exception as e:
                 logger.warn(
                     "[Exception: %s] Unable to properly match up/retrieve issue number (or volume) for this [CS: %s]"
@@ -272,6 +288,11 @@ def force_rescan(ComicID, archive=None, module=None, recheck=False, files=None):
                         "AnnualComicID": cla["AnnualComicID"],
                     }
                 )
+                if names_it:
+                    unnumbered.append(fcb[-1])
+    if unnumbered and not _has_a_file(rescan, roster[0], fcb, unnumbered, retained):
+        for item in unnumbered:
+            item["JusttheDigits"] = "1"
     if annual_files:
         logger.info("%s Left out %s annuals of %s: annuals are off" % (module, len(annual_files), rescan["ComicName"]))
     if comiccnt and not fcb:

@@ -64,7 +64,7 @@ from comicarr.app.core.tables import (
 from comicarr.app.downloads import release_evidence, snatch_record
 from comicarr.app.downloads import service as downloads_service
 from comicarr.app.downloads.postprocess_pipeline import PostProcessItemDeps
-from comicarr.app.library import book_names, filechecker, getimage
+from comicarr.app.library import book_names, filechecker, getimage, single_issue_names
 from comicarr.app.library.title_spelling import LibrarySpelling
 from comicarr.app.manga.ledger import normalize_volume_number
 from comicarr.app.series import folder_rescan, watchlist_refresh
@@ -548,11 +548,14 @@ def _annual_rows(comic_id, number, fl):
 
 
 def _as_the_book(fl, comicid):
-    """``fl`` read again without its volume number, when it has the name of the one book ``comicid``."""
+    """``fl`` read again when it has the name of the one book or the only issue of ``comicid``."""
     if fl["issueid"] is not None:
         return fl
     series = db.select_one(select(comics.c.ComicName).where(comics.c.ComicID == str(comicid)))
-    read = book_names.without_volume(fl["comicfilename"], series and series["ComicName"], comicid)
+    name = series and series["ComicName"]
+    read = book_names.without_volume(fl["comicfilename"], name, comicid)
+    if read == fl["comicfilename"]:
+        read = single_issue_names.with_number(fl["comicfilename"], name, comicid)
     if read == fl["comicfilename"]:
         return fl
     place = {key: fl[key] for key in ("comiclocation", "sub", "comicfilename")}
@@ -718,7 +721,10 @@ def match_folder(
         job = release_evidence.name_of_job(nzb_folder, release)
         comic = release_evidence.only_comic(nzb_name, nzb_folder, job, request["extensions"])
         series = db.select_one(select(comics).where(comics.c.ComicID == matches.comic_id))
-        if comic is None or series is None or not release_evidence.nothing_against(comic, release, series):
+        if comic is None or series is None:
+            return matches
+        release = single_issue_names.with_number(release, series["ComicName"], series["ComicID"])
+        if not release_evidence.nothing_against(comic, release, series):
             return matches
         again = _match_files(nzb_name, nzb_folder, **request, read_as=(comic, release))
     except Exception as e:

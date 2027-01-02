@@ -79,7 +79,7 @@ from comicarr.app.downloads import (
 from comicarr.app.downloads import service as downloads_service
 from comicarr.app.downloads.ddl import external_server as exs
 from comicarr.app.downloads.torrent import monitor as torrent_monitor
-from comicarr.app.library import filechecker
+from comicarr.app.library import filechecker, single_issue_names
 from comicarr.app.library.title_spelling import LibrarySpelling, plain_letters
 from comicarr.app.manga import manga_parser
 from comicarr.app.manga import volumes as manga_volumes
@@ -1381,6 +1381,8 @@ def NZB_SEARCH(
     findcount = 1
     # The query with a year, asked once after an answer that did not list everything.
     cut_search = None
+    # The name and the year alone, asked once: a release may leave out the number of a series' only issue.
+    name_search = None
 
     findloop = 0
     foundc = {}
@@ -1890,6 +1892,18 @@ def NZB_SEARCH(
                         ):
                             # The release can be among the older ones that the answer left out.
                             cut_search = "%s%%20%s" % (comsearch, year)
+                            findcount += 1
+                            is_info["asked_again"] = True
+                            provider_stat = dict(provider_stat, hits=provider_stat["hits"] + 1)
+                        elif (
+                            cmloopit == 3
+                            and not verified_matches
+                            and name_search is None
+                            and booktype != "One-Shot"
+                            and not unfiltered_pass_active()
+                            and single_issue_names.only_issue(ComicID, is_info["ComicName"])
+                        ):
+                            name_search = cut_search = cm if year in cm.split("%20") else "%s%%20%s" % (cm, year)
                             findcount += 1
                             is_info["asked_again"] = True
                             provider_stat = dict(provider_stat, hits=provider_stat["hits"] + 1)
